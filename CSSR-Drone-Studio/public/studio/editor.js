@@ -124,7 +124,7 @@ async function api(path,data){
  const j=await r.json();if(!r.ok)throw Error(j.error);return j
 }
 async function upload(file){
- const ref=await api('begin',{type:file.type}),parts=[],chunk=8*1024*1024
+ const ref=await api('begin',{type:file.type,size:file.size}),parts=[],chunk=8*1024*1024
  try{
  for(let i=0;i<file.size;i+=chunk){
   msg('Uploading '+file.name+' · '+Math.floor(i*100/file.size)+'%')
@@ -153,7 +153,7 @@ q('save').onclick=async()=>{
    row.url=await upload(file);pending.delete(row);URL.revokeObjectURL(preview)
  }
  msg('Saving changes…');revision=(await api('save',{site:state,revision})).revision;dirty=false
- msg('Saved. Your website is up to date.')
+ msg('Saved. Your website is up to date.');cssrStorage()
  }catch(e){msg(e.message)}finally{busy=false;render();q('editor').disabled=false;q('save').disabled=!dirty}
 }
 window.onbeforeunload=e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}}
@@ -166,3 +166,19 @@ api('site').then(r=>{
  }
  render();q('editor').disabled=false;msg('Changes appear on the website when you save.')
 }).catch(e=>msg(e.message))
+
+// Cloudflare storage meter, omitted on the local Node server.
+async function cssrStorage(){
+ try{
+  const info=await api('storage')
+  if(!Number.isFinite(info.used))return
+  let region=document.getElementById('cssr-storage')
+  if(!region){
+   region=document.createElement('p');region.id='cssr-storage'
+   document.querySelector('.bar').after(region)
+  }
+  const gb=n=>(Math.max(0,n)/1e9).toFixed(3)
+  region.textContent='Portfolio storage · '+gb(info.used)+' GB used · '+gb(info.limit-info.used)+' GB available before the 9 GB upload limit.'
+ }catch{}
+}
+cssrStorage()
